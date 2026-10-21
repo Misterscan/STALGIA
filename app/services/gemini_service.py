@@ -1,10 +1,19 @@
 import traceback
 import os
+from typing import Any
+
+import musicpy
+from google import genai
 from google.genai import types
-from musicpy import *
 from app.config import client
 from app.prompts.prompts import STAGE1_PROMPT, STAGE2_PROMPT, build_generation_prompt
 from app.examples.prepackaged import PREPACKAGED_EXAMPLES
+
+# musicpy exposes these names dynamically, so its package metadata cannot
+# describe them to static analyzers.
+chord: Any = getattr(musicpy, 'chord')
+scale: Any = getattr(musicpy, 'scale')
+write: Any = getattr(musicpy, 'write')
 
 def _clean_generated_code(raw_code):
     music_code = (raw_code or '').strip()
@@ -30,12 +39,17 @@ def _execute_music_code(music_code, midi_filename="output.mid"):
     write(result_obj, name=midi_filename)
 
 
-def _request_gemini_text(prompt, system_instruction, model, temperature, thinking_level):
-    response = client.models.generate_content(
+def _get_gemini_client() -> genai.Client:
+    if client is None:
+        raise RuntimeError('GEMINI_API_KEY is not configured')
+    return client
+
+
+def _request_gemini_text(prompt, system_instruction, model, thinking_level: types.ThinkingLevel):
+    response = _get_gemini_client().models.generate_content(
         model=model,
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
-            temperature=temperature,
             thinking_config=types.ThinkingConfig(thinking_level=thinking_level),
         ),
         contents=[prompt]
@@ -56,9 +70,8 @@ def _expand_prompt_with_retries(combined_prompt):
             expanded_brief = _request_gemini_text(
                 combined_prompt,
                 STAGE1_PROMPT,
-                'gemini-3.1-flash-lite-preview',
-                0.2,
-                'medium',
+                'gemini-3.5-flash-lite',
+                types.ThinkingLevel.MEDIUM,
             )
             print(f"Expanded Brief: {expanded_brief}")
             return {'brief': expanded_brief}
@@ -69,7 +82,7 @@ def _expand_prompt_with_retries(combined_prompt):
     return {'error': f'Gemini prompt expansion failed after 3 attempts. Last error: {last_error}'}
 
 
-def _generate_code_with_retries(initial_prompt, retry_prefix, initial_model='gemini-3.5-flash'):
+def _generate_code_with_retries(initial_prompt, retry_prefix, initial_model='gemini-4-argon'):
     if not client:
         return {'error': 'GEMINI_API_KEY is not configured'}
 
@@ -83,16 +96,18 @@ def _generate_code_with_retries(initial_prompt, retry_prefix, initial_model='gem
             else f"{retry_prefix}\n\nThe following musicpy code failed with error: {last_error}. Please fix it and return the full corrected code.\n\nCode:\n{music_code}"
         )
 
-        current_model = initial_model if attempt == 0 else 'gemini-3.1-flash-lite-preview'
-        current_temp = 0.4 if attempt == 0 else 0.1
-        current_thinking_level = 'medium' if attempt == 0 else 'minimal'
+        current_model = initial_model if attempt == 0 else 'gemini-3.5-flash-lite'
+        current_thinking_level = (
+            types.ThinkingLevel.MEDIUM
+            if attempt == 0
+            else types.ThinkingLevel.MINIMAL
+        )
 
         try:
             response_text = _request_gemini_text(
                 prompt,
                 STAGE2_PROMPT,
                 current_model,
-                current_temp,
                 current_thinking_level,
             )
         except Exception as e:
@@ -202,12 +217,13 @@ def generate_music(user_prompt, generation_config, variation_request=''):
     combined_prompt = build_generation_prompt(user_prompt, generation_config)
 
     try:
-        response1 = client.models.generate_content(
-            model='gemini-3.1-flash-lite-preview',
+        response1 = _get_gemini_client().models.generate_content(
+            model='gemini-3.5-flash-lite',
             config=types.GenerateContentConfig(
                 system_instruction=STAGE1_PROMPT,
-                temperature=0.4,
-                thinking_config=types.ThinkingConfig(thinking_level="medium")
+                thinking_config=types.ThinkingConfig(
+                    thinking_level=types.ThinkingLevel.MEDIUM
+                )
             ),
             contents=[combined_prompt]
         )
@@ -222,16 +238,18 @@ def generate_music(user_prompt, generation_config, variation_request=''):
     for attempt in range(3):
         prompt = expanded_brief if attempt == 0 else f"The following musicpy code failed with error: {last_error}. Please fix it and return the full corrected code.\n\nCode:\n{music_code}"
 
-        current_model = 'gemini-3.5-flash' if attempt == 0 else 'gemini-3.1-flash-lite-preview'
-        current_temp = 0.4 if attempt == 0 else 0.1
-        current_thinking_config = types.ThinkingConfig(thinking_level="medium") if attempt == 0 else types.ThinkingConfig(thinking_level="minimal")
+        current_model = 'gemini-4-argon' if attempt == 0 else 'gemini-3.5-flash-lite'
+        current_thinking_config = (
+            types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM)
+            if attempt == 0
+            else types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL)
+        )
 
         try:
-            response2 = client.models.generate_content(
+            response2 = _get_gemini_client().models.generate_content(
                 model=current_model,
                 config=types.GenerateContentConfig(
                     system_instruction=STAGE2_PROMPT,
-                    temperature=current_temp,
                     thinking_config=current_thinking_config
                 ),
                 contents=[prompt]
@@ -298,7 +316,7 @@ def revise_music(user_prompt, generation_config, current_code, current_brief, re
     revision_result = _generate_code_with_retries(
         prompt,
         "Please repair the revised code and keep the requested musical changes.",
-        initial_model='gemini-3.1-flash-lite-preview',
+        initial_model='gemini-3.5-flash-lite',
     )
     if 'error' in revision_result:
         return revision_result

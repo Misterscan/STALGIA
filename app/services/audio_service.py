@@ -2,12 +2,21 @@ import io
 import os
 import traceback
 from musicpy import read
-from musicpy.daw import daw
-from pydub import AudioSegment, effects
 from app.config import SF2_PATH, BASE_DIR
 
 def render_midi_to_audio(midi_filename="output.mid", format='mp3'):
     try:
+        # Load native audio dependencies only when rendering is requested.
+        try:
+            from musicpy.daw import daw
+            from pydub import AudioSegment, effects
+        except ImportError as exc:
+            raise RuntimeError(
+                'Audio rendering dependencies are unavailable. Ensure FluidSynth '
+                'and the Python audio dependencies are installed and discoverable. '
+                f'Details: {exc}'
+            ) from exc
+
         midi_path = os.path.join(BASE_DIR, midi_filename)
         current_piece = read(midi_path)
         

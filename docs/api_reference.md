@@ -37,7 +37,7 @@ The primary endpoint that triggers the LLM expansion and audio generation routin
 **Generative Rules & Limitations (Enforced in Translation):**
 - **Dynamic Tagging:** Instruments are fetched exclusively from `pretty_midi.constants.INSTRUMENT_MAP` and `DRUM_MAP`.
 - **Constraint Boundaries:** Instrument bounds respect **16 total MIDI channels**, with Channel 9 reserved explicitly for percussion using General MIDI assignments.
-- **Failovers:** Triggers `gemini-3.1-flash-lite-preview` dynamically if initial `gemini-3.1-pro-preview` translation throws execution errors, maxing at 3 total attempts.
+- **Failovers:** Triggers `gemini-3.5-flash-lite` dynamically if initial `gemini-4-argon` translation throws execution errors, maxing at 3 total attempts.
 - Syntactically, the LLM bypasses `arp()` and `arpeggio()` entirely due to execution instability, using modulus `%` stepping instead.
 - Generates inline code strictly. Helper functions (`def func:`) are restricted.
 

@@ -1,5 +1,10 @@
 import pytest
-from musicpy import *
+import operator
+from musicpy.musicpy import C, build, write
+from musicpy.chord_class import chord
+from musicpy.piece_class import drum, piece, track
+from musicpy.primitives import rest
+from musicpy.scale_class import scale
 import sys
 import os
 
@@ -34,12 +39,13 @@ def test_ai_guidelines_syntax_accuracy():
         piano_chords = C('Cmaj7', 4) % (1/2, 1/8) | C('Dm7', 4) % (1/2, 1/8)
         assert len(piano_chords) > 0
         melody = chord('C5, D5, E5, F5') % ([1/4]*4, [1/4]*4)
+        assert isinstance(melody, chord)
         assert len(melody) == 4
 
         # 2. Drums (Using empty beats `-` for rests, no instrument parameters)
         # Verify that appending to a rest via `|` raises TypeError to prevent regressions
         with pytest.raises(TypeError):
-            r = rest(1/4) | drum('K')
+            operator.or_(rest(1/4), drum('K'))
 
         # Verifying correct usage:
         drum_pattern = drum('K, H, S, H, K, K, S, H')
@@ -69,12 +75,12 @@ def test_ai_guidelines_syntax_accuracy():
 def test_result_extraction_logic():
     """Simulate the exec() logic used in gemini_service.py to ensure it captures results."""
     code = """
-from musicpy import *
+from musicpy import C, piece
 guitar = C('Cmaj7') @ [1,2,3,4]
 result = piece(tracks=[guitar], bpm=120)
     """
     exec_globals = {}
-    exec("from musicpy import *", exec_globals)
+    exec("from musicpy import C, piece", exec_globals)
     exec(code, exec_globals)
     
     assert 'result' in exec_globals
@@ -92,7 +98,7 @@ def test_random_song_generation_stability():
     
     for code in variations:
         exec_globals = {}
-        exec("from musicpy import *", exec_globals)
+        exec("from musicpy import chord, piece, scale, track", exec_globals)
         exec(code, exec_globals)
         assert 'result' in exec_globals
         
@@ -112,7 +118,7 @@ def test_comparison_tracks():
     
     def get_len(code):
         eg = {}
-        exec("from musicpy import *", eg)
+        exec("from musicpy import chord", eg)
         exec(code, eg)
         return len(eg['result'])
     
@@ -179,6 +185,34 @@ def test_render_code_route_returns_validation_error():
 
     assert response.status_code == 400
     assert response.get_json()['error'] == 'No code provided'
+
+
+def test_app_handles_missing_audio_dependencies(monkeypatch):
+    import builtins
+    import importlib
+    from app.services import audio_service
+
+    original_import = builtins.__import__
+    audio_imports = []
+
+    def import_without_daw(name, *args, **kwargs):
+        if name == 'musicpy.daw':
+            audio_imports.append(name)
+            raise ImportError("Couldn't find the FluidSynth library.")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, '__import__', import_without_daw)
+    importlib.reload(audio_service)
+    client = create_app().test_client()
+    assert audio_imports == []
+    assert client.post('/render-code', json={}).status_code == 400
+
+    response = client.get('/download/audio?format=wav')
+
+    assert audio_imports == ['musicpy.daw']
+    assert response.status_code == 500
+    assert 'Audio rendering dependencies are unavailable' in response.get_json()['error']
+    assert "Couldn't find the FluidSynth library" in response.get_json()['error']
 
 
 def test_revise_route_dispatches_to_revision_service(monkeypatch):

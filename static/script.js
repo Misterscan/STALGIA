@@ -1,4 +1,16 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // A browser-local visit counter, in the spirit of the personal homepage.
+    const visitCounter = document.getElementById('visit-counter');
+    if (visitCounter) {
+        try {
+            const previous = Number.parseInt(localStorage.getItem('stalgia-visits') || '0', 10);
+            const visits = (Number.isFinite(previous) && previous >= 0 ? previous : 0) + 1;
+            localStorage.setItem('stalgia-visits', String(visits));
+            visitCounter.textContent = String(visits).padStart(6, '0');
+        } catch (_) {
+            visitCounter.textContent = '000001';
+        }
+    }
     const generateBtn = document.getElementById('generate-btn');
     const promptInput = document.getElementById('prompt-input');
     const resultSection = document.getElementById('result-section');

@@ -4,7 +4,7 @@ import traceback
 from flasgger import swag_from
 from flask import Blueprint, request, jsonify, send_file
 from pretty_midi.constants import INSTRUMENT_MAP, DRUM_MAP
-from app.services.gemini_service import generate_music, render_music_code, revise_music
+from app.services.generation_service import generate_music, render_music_code, revise_music
 from app.services.audio_service import render_midi_to_audio
 from app.config import BASE_DIR
 

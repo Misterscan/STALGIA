@@ -1,8 +1,10 @@
 flask
 flask-cors
 flasgger
-musicpy[daw]
-google-genai
+musicpy[daw]>=7.16
+google-genai>=2.32.0
+openai>=3.36.0
+anthropic>=2.0.0
 pytest
 pretty_midi
 audioop-lts

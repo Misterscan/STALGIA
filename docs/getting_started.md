@@ -15,7 +15,7 @@ This guide explains how to install dependencies and run STALGIA on your local ma
      *(Note for Apple Silicon/M1+ users: Homebrew installs to `/opt/homebrew/lib`. If you run scripts outside of `app.py`, you may need to add `export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` to your `~/.zshrc` so Python can find it.)*
    - **Linux:** `sudo apt install fluidsynth`
    - **Windows:** Download the [compiled release](https://github.com/FluidSynth/fluidsynth/releases) and add the `bin` directory to your System `PATH`.
-3. **Google Gemini API Key**: Visit the [Google AI Studio](https://aistudio.google.com/) to obtain an API key for access to `gemini-3.1-pro-preview` and `gemini-3.1-flash-lite-preview`.
+3. **Google Gemini API Key**: Visit the [Google AI Studio](https://aistudio.google.com/) to obtain an API key for access to LLM models.
 
 ## Installation
 
