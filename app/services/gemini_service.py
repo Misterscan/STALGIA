@@ -96,11 +96,11 @@ def _generate_code_with_retries(initial_prompt, retry_prefix, initial_model='gem
             else f"{retry_prefix}\n\nThe following musicpy code failed with error: {last_error}. Please fix it and return the full corrected code.\n\nCode:\n{music_code}"
         )
 
-        current_model = initial_model if attempt == 0 else 'gemini-3.5-flash-lite'
+        current_model = initial_model if attempt == 0 else 'gemini-3.8-flash'
         current_thinking_level = (
             types.ThinkingLevel.MEDIUM
             if attempt == 0
-            else types.ThinkingLevel.MINIMAL
+            else types.ThinkingLevel.LOW
         )
 
         try:
@@ -238,11 +238,11 @@ def generate_music(user_prompt, generation_config, variation_request=''):
     for attempt in range(3):
         prompt = expanded_brief if attempt == 0 else f"The following musicpy code failed with error: {last_error}. Please fix it and return the full corrected code.\n\nCode:\n{music_code}"
 
-        current_model = 'gemini-4-argon' if attempt == 0 else 'gemini-3.5-flash-lite'
+        current_model = 'gemini-4-hydrogen' if attempt == 0 else 'gemini-3.8-flash'
         current_thinking_config = (
             types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM)
             if attempt == 0
-            else types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL)
+            else types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
         )
 
         try:
@@ -316,7 +316,7 @@ def revise_music(user_prompt, generation_config, current_code, current_brief, re
     revision_result = _generate_code_with_retries(
         prompt,
         "Please repair the revised code and keep the requested musical changes.",
-        initial_model='gemini-3.5-flash-lite',
+        initial_model='gemini-4-hydrogen',
     )
     if 'error' in revision_result:
         return revision_result

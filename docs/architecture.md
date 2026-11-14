@@ -14,7 +14,7 @@ The following sequence diagram outlines the end-to-end process from the moment a
 
 ```mermaid
 sequenceDiagram
-    participant Client as Frontend (UI)
+    participant Client as Frontend (UI) or cli.py
     participant API as Routes API
     participant Gen as Translation Pipeline
     participant Exec as Python Runtime
@@ -64,11 +64,13 @@ sequenceDiagram
 
 ### Step-by-Step Execution Breakdown
 
+> The command-line interface (`cli.py`) bypasses the Flask routes and calls `generation_service` (and `audio_service`) directly, so the same pipeline below applies; it copies the resulting `output.mid` to the path given with `-o`.
+
 1. **Input Collection:** The frontend (`static/script.js`) collates the user's text prompt, parsing multi-select arrays using `Ctrl/Cmd+Click` (tags like genre, tempo, instruments, key, and mood), into a JSON payload and makes a request to the `/generate` endpoint. It leverages a custom `extractBriefDescription` parser to cleanly strip out markdown code blocks for pure UI presentation.
-2. **Translation & Expansion:** The `gemini_service.py` receives the payload. It uses a structured system prompt to form a "Musical Brief"—a detailed blueprint specifying measure counts, motifs, harmony, and instrument behaviors. To ensure tag consistency, the `/tags` endpoint dynamically serves `pretty_midi.constants.INSTRUMENT_MAP` and `DRUM_MAP`, bypassing hardcoded JSON files, guaranteeing instruments requested by the user are grounded in real, addressable synthesizer mapping.
-3. **Code Generation / Retrieval:** If the user has selected a Prepackaged Example from the UI, the system short-circuits the LLM and instantly retrieves the predefined brief and code from `prepackaged.py`. For custom prompts, the brief is translated into explicit `musicpy` Python code by the LLM pipeline (`gemini-4-argon`). The code generator receives the massive `cheat-sheet.html` injected directly into its system prompt as a primary reference, effectively eliminating syntax hallucination.
+2. **Translation & Expansion:** `generation_service.py` receives the payload and dispatches on the `LLM_PROVIDER` environment variable (`gemini` by default; `openai`, `anthropic`, `cloud`, or `local` via `model_service.py` and the provider modules). Gemini requests are handled by `gemini_service.py`. A structured system prompt forms a "Musical Brief"—a detailed blueprint specifying measure counts, motifs, harmony, and instrument behaviors. The `/tags` endpoint loads the genre, key, mood, scale, and structure lists from `tags/*.json`, while instruments come dynamically from `pretty_midi.constants.INSTRUMENT_MAP` and `DRUM_MAP`, so requested instruments map to real GM programs. See [LLM_config.md](LLM_config.md) for provider setup.
+3. **Code Generation / Retrieval:** If the user has selected a Prepackaged Example from the UI, the system short-circuits the LLM (for non-Gemini providers the check is in `generation_service.py`) and retrieves the predefined brief and code from `prepackaged.py`. For custom prompts, the brief is translated into explicit `musicpy` Python code. With Gemini this uses `gemini-4-hydrogen`; other providers use `LLM_CODE_MODEL`. The code generator receives the massive `cheat-sheet.html` injected directly into its system prompt as a primary reference, effectively eliminating syntax hallucination.
 4. **Dynamic Execution:** Using an isolated `exec()` environment, the generated Python string is run on the server. This explicitly constructs chords, scales, patterns, and tracks, mapping them to standard GM instrument integers. The backend forces standard Python modulo math to map arpeggiators and strictly forbids the usage of native `.arp()` or unstable `drum()` arrays.
-5. **Retry Mechanism:** Because code generation can occasionally produce syntax errors or unsupported concatenations (like multiplying a `rest()` explicitly by another `rest()`), the execution block intercepts exceptions. If a `ValueError` or `SyntaxError` throws from the Python execution, the traceback is passed back to the translation layer for self-correction. The system attempts 1 initial generation via `gemini-4-argon`, and affords up to 2 subsequent fix retries using the faster, lower-temperature `gemini-3.-flash-lite` model to repair the Python code efficiently.
+5. **Retry Mechanism:** Because code generation can occasionally produce syntax errors or unsupported concatenations (like multiplying a `rest()` explicitly by another `rest()`), the execution block intercepts exceptions. If a `ValueError` or `SyntaxError` throws from the Python execution, the traceback is passed back to the translation layer for self-correction. The system attempts 1 initial generation (Gemini: `gemini-4-hydrogen`; others: `LLM_CODE_MODEL`), and affords up to 2 subsequent fix retries using the lighter model (Gemini: `gemini-3.8-flash`; others: `LLM_BRIEF_MODEL`) to repair the Python code efficiently. The same retry budget applies to `/revise`.
 6. **MIDI Writing:** Once execution succeeds, the generated `result` object is validated and saved as `output.mid`. The frontend receives the brief, the code, and a URL to fetch the MIDI.
 7. **DAW Audio Rendering:** Upon receiving the successful generation payload, the frontend background-fetches the `/download/audio` endpoint which invokes `audio_service.py`. The `musicpy.daw` module reads the generated MIDI file and renders it against a defined SoundFont (`.sf2` dynamically located via `pretty_midi.__file__`), exporting a high-quality buffer stream directly back to the client for immediate playback via an HTML5 `<audio>` Player.
 
@@ -77,6 +79,7 @@ sequenceDiagram
 ```text
 STALGIA/
 ├── app.py                      # Minimal entry point initializing the Flask app.
+├── cli.py                      # Command-line interface (generate/render/revise/audio/serve).
 ├── app/                        # Application package logic
 │   ├── __init__.py             # App factory and Blueprint registration.
 │   ├── config.py               # Environmental variables, models, and SF2 pathing.
@@ -87,14 +90,20 @@ STALGIA/
 │   ├── prompts/                # Core System Prompts indicating rules and syntax.
 │   ├── routes/api.py           # Flask Blueprint exposing endpoints.
 │   ├── services/
-│   │   ├── gemini_service.py   # Translation Pipeline, Code Gen, and Execution handling.
+│   │   ├── generation_service.py # Provider-agnostic generate/revise entry points and retry loop.
+│   │   ├── model_service.py    # Provider selection and settings from environment variables.
+│   │   ├── gemini_service.py   # Gemini pipeline, code cleaning, and musicpy execution.
+│   │   ├── openai_service.py   # OpenAI Responses API client.
+│   │   ├── anthropic_service.py # Anthropic Messages API client.
+│   │   ├── compatible_service.py # OpenAI-compatible Chat Completions (cloud/local).
 │   │   └── audio_service.py    # Processes MIDI into MP3/WAV using `daw.export`.
 ├── docs/                       # Project documentation.
 │   ├── api_reference.md        # Available REST endpoints and request/response shapes.
 │   ├── architecture.md         # Two-stage generation pipeline and codebase layout.
 │   ├── building_with_musicpy.md # How Musicpy syntax works and prompt injection strategies.
-│   ├── getting_started.md      # Installation and execution instructions.
-│   └── README.md               # Documentation landing page.
+│   ├── getting_started.md      # Installation, execution, and CLI usage.
+│   └── LLM_config.md           # Model provider configuration.
+├── README.md                   # Project landing page.
 ├── static/                     # Frontend web elements (HTML, CSS, JS).
 ├── tags/                       # JSON lists populating UI selection options.
 ├── tests/                      # Testing suite for API and generation features.

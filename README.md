@@ -21,6 +21,7 @@
 ## Documentation Index
 
 - [Getting Started](docs/getting_started.md) — Pre-requisites, Installation, and execution commands.
+- [LLM Configuration](docs/LLM_config.md) — How to set up and configure your preferred language model for STALGIA.
 - [Architecture](docs/architecture.md) — How the two-stage generation pipeline and file layout function.
 - [Building with Musicpy](docs/building_with_musicpy.md) — What Musicpy is, how its syntax works, and how to build STALGIA-like products.
 - [API Reference](docs/api_reference.md) — Available REST endpoints and request/response shapes.
