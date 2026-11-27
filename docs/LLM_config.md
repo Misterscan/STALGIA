@@ -12,7 +12,9 @@ The JSON response still contains `brief`, `code`, and `midi_url`.
 
 ## Configuration
 
-Export these variables before starting the server. Model identifiers must be
+Set these variables in a `.env` file in the project root or in your shell before
+starting the web app or CLI. Existing environment variables take precedence over
+the file. Restart STALGIA after editing `.env`. Model identifiers must be
 available in your account or local server; no model is downloaded automatically.
 
 The workflow follows Gemini's two-model setup. Configure both

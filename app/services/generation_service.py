@@ -41,6 +41,7 @@ def _generate_code(settings, initial_prompt, initial_model=None):
 def generate_music(user_prompt, generation_config, variation_request=''):
     try:
         if model_service.selected_provider() == 'gemini':
+            print(f'Provider selected: gemini', flush=True)
             return gemini_service.generate_music(user_prompt, generation_config, variation_request)
         # Verified examples do not need provider credentials or network access.
         if not variation_request and user_prompt.strip() in PREPACKAGED_EXAMPLES:

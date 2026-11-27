@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 venv/
 ENV/
+.env
 dist/
 build/
 *.egg-info/

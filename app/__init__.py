@@ -12,8 +12,8 @@ def create_app():
     swagger = Swagger(app, template={
         "info": {
             "title": "STALGIA API",
-            "description": "API for STALGIA music generation using musicpy and Gemini API.",
-            "version": "1.3.0"
+            "description": "API for STALGIA music generation using musicpy.",
+            "version": "2.0.1"
         }
     })
 

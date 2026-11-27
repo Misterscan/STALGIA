@@ -273,6 +273,8 @@ def test_generate_music_handles_gemini_server_errors(monkeypatch):
 
 
 def test_generate_route_handles_gemini_server_errors(monkeypatch):
+    monkeypatch.setenv('LLM_PROVIDER', 'gemini')
+
     class FailingModels:
         def generate_content(self, *args, **kwargs):
             raise RuntimeError('500 INTERNAL')
